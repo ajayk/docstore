@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"strings"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -2753,5 +2753,55 @@ func TestCommit_ToMergedBranch(t *testing.T) {
 	})
 	if err != ErrBranchNotActive {
 		t.Fatalf("expected ErrBranchNotActive for commit to merged branch, got %v", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Org tests
+// ---------------------------------------------------------------------------
+
+func TestDeleteOrg_WithRepos(t *testing.T) {
+	d := testutil.TestDB(t, RunMigrations)
+	s := NewStore(d)
+	ctx := context.Background()
+
+	// Create a fresh org.
+	if _, err := s.CreateOrg(ctx, "myorg", "alice"); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+
+	// Create a repo under the org.
+	if _, err := s.CreateRepo(ctx, model.CreateRepoRequest{Owner: "myorg", Name: "myrepo"}); err != nil {
+		t.Fatalf("create repo: %v", err)
+	}
+
+	// Delete the org while the repo still exists — must return ErrOrgHasRepos.
+	err := s.DeleteOrg(ctx, "myorg")
+	if !errors.Is(err, ErrOrgHasRepos) {
+		t.Fatalf("expected ErrOrgHasRepos, got %v", err)
+	}
+}
+
+func TestDeleteOrg_AfterReposDeleted(t *testing.T) {
+	d := testutil.TestDB(t, RunMigrations)
+	s := NewStore(d)
+	ctx := context.Background()
+
+	// Create org and repo.
+	if _, err := s.CreateOrg(ctx, "cleanorg", "alice"); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	if _, err := s.CreateRepo(ctx, model.CreateRepoRequest{Owner: "cleanorg", Name: "repo"}); err != nil {
+		t.Fatalf("create repo: %v", err)
+	}
+
+	// Delete the repo first.
+	if err := s.DeleteRepo(ctx, "cleanorg/repo"); err != nil {
+		t.Fatalf("delete repo: %v", err)
+	}
+
+	// Now delete the org — should succeed.
+	if err := s.DeleteOrg(ctx, "cleanorg"); err != nil {
+		t.Fatalf("expected success after repos deleted, got %v", err)
 	}
 }

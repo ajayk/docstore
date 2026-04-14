@@ -1392,3 +1392,90 @@ func TestParseDayDuration(t *testing.T) {
 		})
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Org/repo handler tests (fixes for review issues)
+// ---------------------------------------------------------------------------
+
+// Fix 1: DeleteOrg returns 409 (not 500) when org still has repos.
+func TestHandleDeleteOrg_HasRepos(t *testing.T) {
+	ms := &mockStore{
+		deleteOrgFn: func(ctx context.Context, name string) error {
+			return db.ErrOrgHasRepos
+		},
+	}
+	srv := New(ms, nil, devID, devID)
+
+	req := httptest.NewRequest(http.MethodDelete, "/orgs/acme", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d; body: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Fix 2: ListOrgRepos returns 404 for a nonexistent org.
+func TestHandleListOrgRepos_OrgNotFound(t *testing.T) {
+	ms := &mockStore{
+		getOrgFn: func(ctx context.Context, name string) (*model.Org, error) {
+			return nil, db.ErrOrgNotFound
+		},
+	}
+	srv := New(ms, nil, devID, devID)
+
+	req := httptest.NewRequest(http.MethodGet, "/orgs/ghost/repos", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d; body: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Fix 3: CreateOrg rejects names containing '/'.
+func TestHandleCreateOrg_SlashInName(t *testing.T) {
+	srv := New(&mockStore{}, nil, devID, devID)
+
+	body, _ := json.Marshal(model.CreateOrgRequest{Name: "bad/name"})
+	req := httptest.NewRequest(http.MethodPost, "/orgs", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d; body: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Fix 4: CreateRepo rejects requests where Name has a slash but its first segment doesn't match Owner.
+func TestHandleCreateRepo_OwnerMismatch(t *testing.T) {
+	srv := New(&mockStore{}, nil, devID, devID)
+
+	body, _ := json.Marshal(model.CreateRepoRequest{Owner: "acme", Name: "other/myrepo"})
+	req := httptest.NewRequest(http.MethodPost, "/repos", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d; body: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Fix 4 (success): CreateRepo accepts Name with matching Owner prefix.
+func TestHandleCreateRepo_OwnerMatchesPrefix(t *testing.T) {
+	ms := &mockStore{
+		createRepoFn: func(ctx context.Context, req model.CreateRepoRequest) (*model.Repo, error) {
+			return &model.Repo{Name: req.FullName(), Owner: req.Owner}, nil
+		},
+	}
+	srv := New(ms, nil, devID, devID)
+
+	body, _ := json.Marshal(model.CreateRepoRequest{Owner: "acme", Name: "acme/myrepo"})
+	req := httptest.NewRequest(http.MethodPost, "/repos", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d; body: %s", rec.Code, rec.Body.String())
+	}
+}

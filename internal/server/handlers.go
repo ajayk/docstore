@@ -209,6 +209,10 @@ func (s *server) handleCreateOrg(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	if strings.ContainsRune(req.Name, '/') {
+		writeError(w, http.StatusBadRequest, "org name must not contain /")
+		return
+	}
 
 	identity := IdentityFromContext(r.Context())
 	org, err := s.commitStore.CreateOrg(r.Context(), req.Name, identity)
@@ -261,6 +265,8 @@ func (s *server) handleDeleteOrg(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, db.ErrOrgNotFound):
 			writeError(w, http.StatusNotFound, "org not found")
+		case errors.Is(err, db.ErrOrgHasRepos):
+			writeError(w, http.StatusConflict, "org has repos — delete repos first")
 		default:
 			writeError(w, http.StatusInternalServerError, "internal server error")
 		}
@@ -272,6 +278,14 @@ func (s *server) handleDeleteOrg(w http.ResponseWriter, r *http.Request) {
 // handleListOrgRepos implements GET /orgs/{org}/repos
 func (s *server) handleListOrgRepos(w http.ResponseWriter, r *http.Request) {
 	owner := r.PathValue("org")
+	if _, err := s.commitStore.GetOrg(r.Context(), owner); err != nil {
+		if errors.Is(err, db.ErrOrgNotFound) {
+			writeError(w, http.StatusNotFound, "org not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "query failed")
+		}
+		return
+	}
 	repos, err := s.commitStore.ListOrgRepos(r.Context(), owner)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "query failed")
@@ -526,6 +540,10 @@ func (s *server) handleCreateRepo(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Name == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if parts := strings.SplitN(req.Name, "/", 2); len(parts) > 1 && parts[0] != req.Owner {
+		writeError(w, http.StatusBadRequest, "owner does not match repo name prefix")
 		return
 	}
 	if req.CreatedBy == "" {
