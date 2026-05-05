@@ -2,7 +2,6 @@ package db
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -61,7 +60,7 @@ func TestRepoSecret_SetGetRoundtrip(t *testing.T) {
 	t.Parallel()
 	d := testutil.TestDBFromShared(t, sharedAdminDSN, RunMigrations)
 	s := NewStore(d)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	in := newRepoSecret("acme/widgets", "DOCKERHUB_TOKEN")
 
@@ -106,7 +105,7 @@ func TestRepoSecret_SetTwiceUpdates(t *testing.T) {
 	t.Parallel()
 	d := testutil.TestDBFromShared(t, sharedAdminDSN, RunMigrations)
 	s := NewStore(d)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	first := newRepoSecret("acme/widgets", "DOCKERHUB_TOKEN")
 	written1, err := s.SetRepoSecret(ctx, first)
@@ -176,7 +175,7 @@ func TestRepoSecret_ListByRepo(t *testing.T) {
 	t.Parallel()
 	d := testutil.TestDBFromShared(t, sharedAdminDSN, RunMigrations)
 	s := NewStore(d)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	want := []string{"AAA_TOKEN", "BBB_TOKEN", "ZZZ_TOKEN"}
 	// Insert in non-sorted order to confirm List orders by name.
@@ -226,7 +225,7 @@ func TestRepoSecret_Delete(t *testing.T) {
 	t.Parallel()
 	d := testutil.TestDBFromShared(t, sharedAdminDSN, RunMigrations)
 	s := NewStore(d)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	in := newRepoSecret("acme/widgets", "DOCKERHUB_TOKEN")
 	if _, err := s.SetRepoSecret(ctx, in); err != nil {
@@ -254,7 +253,7 @@ func TestRepoSecret_TouchLastUsed(t *testing.T) {
 	t.Parallel()
 	d := testutil.TestDBFromShared(t, sharedAdminDSN, RunMigrations)
 	s := NewStore(d)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	in := newRepoSecret("acme/widgets", "DOCKERHUB_TOKEN")
 	if _, err := s.SetRepoSecret(ctx, in); err != nil {

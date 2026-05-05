@@ -29,7 +29,7 @@ func newLocalEncryptorForTest(t *testing.T) *LocalEncryptor {
 
 func TestLocalEncryptor_Roundtrip(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	enc := newLocalEncryptorForTest(t)
 
 	cases := map[string][]byte{
@@ -61,7 +61,7 @@ func TestLocalEncryptor_Roundtrip(t *testing.T) {
 
 func TestLocalEncryptor_FreshDEKEachCall(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	enc := newLocalEncryptorForTest(t)
 
 	pt := []byte("same plaintext both times")
@@ -87,7 +87,7 @@ func TestLocalEncryptor_FreshDEKEachCall(t *testing.T) {
 
 func TestLocalEncryptor_TamperDetected(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	enc := newLocalEncryptorForTest(t)
 
 	pt := []byte("don't-mess-with-me")
@@ -125,7 +125,7 @@ func TestLocalEncryptor_TamperDetected(t *testing.T) {
 
 func TestLocalEncryptor_Persistence(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	keyPath := filepath.Join(t.TempDir(), "dev-encryption-key")
 
 	first, err := NewLocalEncryptor(keyPath)
@@ -157,7 +157,7 @@ func TestLocalEncryptor_Persistence(t *testing.T) {
 
 func TestLocalEncryptor_RejectsForeignKeyName(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	enc := newLocalEncryptorForTest(t)
 
 	sealed, err := enc.Encrypt(ctx, []byte("x"))
@@ -261,7 +261,7 @@ const testKMSKey = "projects/p/locations/l/keyRings/r/cryptoKeys/k"
 
 func TestKMSEncryptor_Roundtrip(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	enc := newKMSEncryptorWithClient(fake, testKMSKey)
 
@@ -293,7 +293,7 @@ func TestKMSEncryptor_Roundtrip(t *testing.T) {
 
 func TestKMSEncryptor_FreshDEK(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	enc := newKMSEncryptorWithClient(fake, testKMSKey)
 
@@ -319,7 +319,7 @@ func TestKMSEncryptor_FreshDEK(t *testing.T) {
 
 func TestKMSEncryptor_EncryptErrorPropagates(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	wantErr := errors.New("kms unavailable")
 	fake.encryptErr = wantErr
@@ -334,7 +334,7 @@ func TestKMSEncryptor_EncryptErrorPropagates(t *testing.T) {
 
 func TestKMSEncryptor_DecryptErrorPropagates(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	enc := newKMSEncryptorWithClient(fake, testKMSKey)
 
@@ -353,7 +353,7 @@ func TestKMSEncryptor_DecryptErrorPropagates(t *testing.T) {
 
 func TestKMSEncryptor_RejectsForeignKeyName(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	enc := newKMSEncryptorWithClient(fake, testKMSKey)
 
@@ -372,7 +372,7 @@ func TestKMSEncryptor_RejectsForeignKeyName(t *testing.T) {
 
 func TestKMSEncryptor_TamperDetected(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 	fake := newFakeKMSClient(t, testKMSKey)
 	enc := newKMSEncryptorWithClient(fake, testKMSKey)
 
